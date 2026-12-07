@@ -90,3 +90,30 @@ export function FormularioDelegar({
     </form>
   );
 }
+
+/** "Delegar / repassar" em cartão que já veio do Trello (RN-49y): pessoa, novo prazo e instrução. */
+export function FormularioRepassar({ acao, membros, prazoAtual }: { acao: (estado: EstadoFormulario & { url?: string }, fd: FormData) => Promise<EstadoFormulario & { url?: string }>; membros: Opcao[]; prazoAtual: string | null }) {
+  const [estado, enviar] = useActionState(acao, {});
+  const e = estado.erros ?? {};
+  return (
+    <form action={enviar} className="space-y-3" noValidate>
+      {estado.erro && <Aviso>{estado.erro}</Aviso>}
+      {estado.ok && (
+        <Aviso tipo="info">
+          {estado.mensagem}{" "}
+          {estado.url && (
+            <a href={estado.url} target="_blank" rel="noreferrer" className="font-medium underline">
+              Abrir no Trello
+            </a>
+          )}
+        </Aviso>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <CampoSelecao nome="membro" rotulo="Pessoa" required opcoes={membros} vazio="— selecione —" defaultValue="" erro={e.membro} />
+        <CampoTexto nome="prazo" rotulo="Novo prazo" type="date" defaultValue={prazoAtual ?? ""} erro={e.prazo} />
+      </div>
+      <CampoAreaTexto nome="instrucao" rotulo="Instrução (vai como comentário no cartão)" defaultValue="" erro={e.instrucao} />
+      <BotaoEnviar>Repassar</BotaoEnviar>
+    </form>
+  );
+}

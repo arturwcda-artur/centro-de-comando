@@ -102,3 +102,19 @@ export async function criarCartaoNoQuadro(credenciais, { nomeQuadro, idLista, ti
     : await postar('/cards', params);
   return { id: novo.id, url: novo.shortUrl, lista: listas.find((l) => l.id === idLista).nome };
 }
+
+/**
+ * Repassa um cartão que já existe no Trello (RN-49y): troca os membros pela pessoa escolhida,
+ * muda o prazo se vier um novo e deixa a instrução do gestor como comentário. Não move nem apaga.
+ */
+export async function repassarCartaoTrello(credenciais, { idCartao, idMembro, prazo, instrucao }) {
+  const auth = { key: credenciais.chave, token: credenciais.token };
+  const mudancas = { idMembers: idMembro };
+  if (prazo) Object.assign(mudancas, { due: `${prazo}T21:00:00.000Z`, dueComplete: 'false' }); // 18:00 em Brasília
+  const r = await buscar(`${TRELLO}/cards/${idCartao}?${new URLSearchParams({ ...mudancas, ...auth })}`, { method: 'PUT', headers: { Accept: 'application/json' } }, 'Trello');
+  const cartao = await r.json();
+  if (instrucao) {
+    await buscar(`${TRELLO}/cards/${idCartao}/actions/comments?${new URLSearchParams({ text: instrucao.slice(0, 3000), ...auth })}`, { method: 'POST', headers: { Accept: 'application/json' } }, 'Trello');
+  }
+  return { url: cartao.shortUrl };
+}

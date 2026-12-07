@@ -1,5 +1,5 @@
 "use server";
-import { criarCartaoNoQuadro } from "@cc/integrations/src/escrita.js";
+import { criarCartaoNoQuadro, repassarCartaoTrello } from "@cc/integrations/src/escrita.js";
 import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { redirect } from "next/navigation";
@@ -8,7 +8,7 @@ import { hojeSP } from "@/lib/formato";
 import { adiamentoValido, descricaoNaoSeAplica } from "@/lib/mesa-acoes";
 import { UUID } from "@/lib/obras";
 import { exigirSessaoCompleta } from "@/lib/sessao";
-import { delegarSchema, demandarObraSchema, mensagemDoBanco, naoSeAplicaSchema, validar, type EstadoFormulario } from "@/lib/validacao";
+import { delegarSchema, demandarObraSchema, mensagemDoBanco, repassarSchema, naoSeAplicaSchema, validar, type EstadoFormulario } from "@/lib/validacao";
 import { atualizarSituacaoDoProblema } from "@/lib/problemas-situacao";
 import { criarLembreteDeAcao } from "../agenda/acoes";
 
@@ -201,4 +201,50 @@ export async function naoSeAplicaTarefa(id: string, _: EstadoFormulario, fd: For
   await acompanharProblema(supabase, r.tarefa.problema_id);
   revalidar(id);
   redirect(`/tarefas/${id}`);
+}
+
+/**
+ * "Delegar / repassar" em tarefa que veio do Trello (RN-49y): o mesmo cartão passa para a pessoa
+ * escolhida (troca os membros), com novo prazo e a instrução como comentário. Vira ordem delegada.
+ */
+export async function repassarTarefaTrello(id: string, _: EstadoFormulario, fd: FormData): Promise<EstadoFormulario & { url?: string }> {
+  if (!UUID.test(id)) return { erro: "Tarefa inválida." };
+  const { dados, erros } = validar(repassarSchema, fd);
+  if (!dados) return { erros };
+  const { supabase } = await exigirSessaoCompleta();
+  const { data: tarefa } = await supabase.from("tarefas").select("id, fonte, id_externo, status, prazo, problema_id").eq("id", id).maybeSingle();
+  if (!tarefa) return { erro: "Tarefa não encontrada." };
+  if (tarefa.fonte !== "trello" || !tarefa.id_externo) return { erro: "Esta tarefa não é um cartão do Trello." };
+  if (tarefa.status === "concluida" || tarefa.status === "cancelada") return { erro: "Esta tarefa já foi encerrada." };
+  const cred = await trelloGravavel(supabase);
+  if ("erro" in cred) return { erro: cred.erro };
+  const { data: membro } = await supabase.from("trello_membros").select("id, id_externo, nome, pessoa_id").eq("id", dados.membro).maybeSingle();
+  if (!membro) return { erros: { membro: "Pessoa não encontrada no Trello." } };
+
+  const { data: operacao } = await supabase
+    .from("operacoes_externas")
+    .insert({ ferramenta: "trello", operacao: "alterar", entidade: "tarefas", registro_id: id, id_externo: tarefa.id_externo })
+    .select("id")
+    .single();
+  let url: string;
+  try {
+    ({ url } = await repassarCartaoTrello(cred, { idCartao: tarefa.id_externo, idMembro: membro.id_externo, prazo: dados.prazo, instrucao: dados.instrucao ?? undefined }));
+  } catch (e) {
+    const detalhe = e instanceof Error ? e.message : "Falha no Trello";
+    if (operacao) await supabase.from("operacoes_externas").update({ status: "erro", erro: detalhe.slice(0, 500), executado_em: new Date().toISOString() }).eq("id", operacao.id);
+    return { erro: "O Trello não aceitou o repasse. Confira se a pessoa é membro do quadro deste cartão." };
+  }
+  if (operacao) await supabase.from("operacoes_externas").update({ status: "sucesso", detalhe: url, executado_em: new Date().toISOString() }).eq("id", operacao.id);
+
+  const { error } = await supabase
+    .from("tarefas")
+    .update({ responsavel_id: membro.pessoa_id, prazo: dados.prazo ?? tarefa.prazo, ordem_tipo: "delegada", ordem_em: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { erro: `Cartão repassado no Trello, mas a tarefa não foi atualizada: ${mensagemDoBanco(error)}` };
+  await supabase.from("tarefa_membros").delete().eq("tarefa_id", id);
+  await supabase.from("tarefa_membros").insert({ tarefa_id: id, membro_id: membro.id });
+  await acompanharProblema(supabase, tarefa.problema_id);
+  revalidar(id);
+  revalidatePath("/ordens");
+  return { ok: true, mensagem: `Cartão repassado para ${membro.nome}.`, url };
 }
