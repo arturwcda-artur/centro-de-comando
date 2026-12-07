@@ -39,13 +39,44 @@ export function FormularioNaoSeAplica({ acao }: { acao: Acao }) {
 type Quadro = { nome: string; listas: Opcao[] };
 
 /** "Delegar": cria o cartão no quadro da equipe. Título sugerido (assunto da decisão) e descrição vazia, ambos editáveis pelo gestor. */
-export function FormularioDelegar({ acao, quadros, membros, prioridades, tituloInicial }: { acao: Acao; quadros: Quadro[]; membros: Opcao[]; prioridades: readonly Opcao[]; tituloInicial: string }) {
+export function FormularioDelegar({
+  acao,
+  quadros,
+  membros,
+  prioridades,
+  tituloInicial,
+  obras,
+  obraInicial,
+  rotulo = "Delegar",
+}: {
+  acao: (estado: EstadoFormulario & { url?: string }, fd: FormData) => Promise<EstadoFormulario & { url?: string }>;
+  quadros: Quadro[];
+  membros: Opcao[];
+  prioridades: readonly Opcao[];
+  tituloInicial: string;
+  /** Só no Demandar (RN-49x): a obra é opcional. */
+  obras?: Opcao[];
+  obraInicial?: string;
+  rotulo?: string;
+}) {
   const [estado, enviar] = useActionState(acao, {});
   const [quadro, setQuadro] = useState("0");
   const e = estado.erros ?? {};
   return (
-    <form action={enviar} className="space-y-3" noValidate>
+    // Depois de criar o cartão, o formulário volta limpo para a próxima demanda
+    <form key={estado.ok ? estado.url : "formulario"} action={enviar} className="space-y-3" noValidate>
       {estado.erro && <Aviso>{estado.erro}</Aviso>}
+      {estado.ok && (
+        <Aviso tipo="info">
+          {estado.mensagem}{" "}
+          {estado.url && (
+            <a href={estado.url} target="_blank" rel="noreferrer" className="font-medium underline">
+              Abrir no Trello
+            </a>
+          )}
+        </Aviso>
+      )}
+      {obras && <CampoSelecao nome="obra_id" rotulo="Obra" opcoes={obras} vazio="— geral, sem obra —" defaultValue={obraInicial ?? ""} erro={e.obra_id} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <CampoSelecao nome="quadro" rotulo="Quadro" required opcoes={quadros.map((q, i) => ({ valor: String(i), rotulo: q.nome }))} value={quadro} onChange={(ev) => setQuadro(ev.target.value)} erro={e.quadro} />
         <CampoSelecao nome="lista" rotulo="Lista" required key={quadro} opcoes={quadros[Number(quadro)]?.listas ?? []} vazio="— selecione —" defaultValue="" erro={e.lista} />
@@ -55,7 +86,7 @@ export function FormularioDelegar({ acao, quadros, membros, prioridades, tituloI
       </div>
       <CampoTexto nome="titulo" rotulo="Título do cartão" required defaultValue={tituloInicial} erro={e.titulo} />
       <CampoAreaTexto nome="descricao" rotulo="Descrição" defaultValue="" erro={e.descricao} />
-      <BotaoEnviar>Delegar</BotaoEnviar>
+      <BotaoEnviar>{rotulo}</BotaoEnviar>
     </form>
   );
 }

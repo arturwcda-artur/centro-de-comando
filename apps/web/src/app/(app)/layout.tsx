@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { BotaoDemandar } from "@/components/botao-demandar";
 import { BotaoSair } from "@/components/botao-sair";
 import { BuscaGlobal } from "@/components/busca-global";
 import { MenuLateral } from "@/components/menu-lateral";
@@ -25,6 +26,7 @@ export default async function LayoutAplicacao({ children }: { children: ReactNod
         <Suspense>
           <BuscaGlobal />
         </Suspense>
+        <BotaoDemandar />
       </header>
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
