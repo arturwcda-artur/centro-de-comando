@@ -16,5 +16,8 @@
   },
   "devDependencies": {
     "supabase": "^3.0.0"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5"
   }
 }

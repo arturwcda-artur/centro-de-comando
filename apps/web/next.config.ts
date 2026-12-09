@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
   // ADR 0010: sem cacheComponents — painel privado, cada tela lê sempre o dado atual.
   poweredByHeader: false,
   transpilePackages: ["@cc/integrations"],
+  // exceljs fica fora do pacote: o unzipper que ele usa tem leitura opcional do S3 (@aws-sdk/client-s3),
+  // que não instalamos; o Node só carrega esse trecho se for chamado, e o sistema só gera planilhas.
+  serverExternalPackages: ["exceljs"],
   turbopack: {
     rules: {
       "*.css": {
