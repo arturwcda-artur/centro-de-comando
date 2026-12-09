@@ -10,3 +10,7 @@ export function criarCartaoNoQuadro(
   credenciais: { chave: string; token: string },
   dados: { nomeQuadro: string; idLista: string; titulo: string; descricao?: string; prazo?: string | null; idMembro?: string | null; prioridade?: "alta" | "media" | "baixa" | null; idCartaoExistente?: string | null },
 ): Promise<{ id: string; url: string; lista: string }>;
+export function repassarCartaoTrello(
+  credenciais: { chave: string; token: string },
+  dados: { idCartao: string; idMembro: string; prazo?: string | null; instrucao?: string },
+): Promise<{ url: string }>;

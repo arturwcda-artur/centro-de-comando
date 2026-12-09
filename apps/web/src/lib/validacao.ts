@@ -311,3 +311,13 @@ export const delegarSchema = z.object({
   titulo: texto("Título do cartão", 300),
   descricao: textoOpcional(3000),
 });
+
+/** "Demandar" de qualquer tela (RN-49x): além do Delegar, a obra é opcional. */
+export const demandarObraSchema = z.object({ obra_id: uuidOpcional });
+
+/** Repassar cartão que já veio do Trello (RN-49y): pessoa obrigatória; prazo e instrução opcionais. */
+export const repassarSchema = z.object({
+  membro: z.uuid("Escolha a pessoa."),
+  prazo: dataOpcional,
+  instrucao: textoOpcional(3000),
+});

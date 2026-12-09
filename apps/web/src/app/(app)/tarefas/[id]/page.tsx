@@ -10,6 +10,7 @@ import { carregarOpcoes, UUID } from "@/lib/obras";
 import { exigirSessaoCompleta } from "@/lib/sessao";
 import { concluirComDecisao, salvarTarefa } from "../acoes";
 import { ComandoDaTarefa } from "./comando";
+import { RepassarCartao } from "./repassar";
 import { FormularioConclusao } from "./formulario-conclusao";
 import { DetalhesTrello } from "./detalhes-trello";
 import { FormularioTarefa } from "../formulario-tarefa";
@@ -45,6 +46,7 @@ export default async function PaginaTarefa({ params }: PageProps<"/tarefas/[id]"
         </p>
       </div>
       {t.fonte !== "manual" ? (
+        <>
         <Cartao>
           <Aviso tipo="info">
             Tarefa importada do <strong>{t.fonte}</strong>.{" "}
@@ -71,6 +73,8 @@ export default async function PaginaTarefa({ params }: PageProps<"/tarefas/[id]"
           </dl>
           {t.descricao && <p className="mt-3 whitespace-pre-line text-sm">{t.descricao}</p>}
         </Cartao>
+        {t.fonte === "trello" && t.id_externo && podeConcluir(t) && <RepassarCartao tarefa={t} />}
+        </>
       ) : (
         <>
           {podeConcluir(t) && <ComandoDaTarefa tarefa={t} />}

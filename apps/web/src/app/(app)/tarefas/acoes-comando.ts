@@ -1,13 +1,14 @@
 "use server";
-import { criarCartaoNoQuadro } from "@cc/integrations/src/escrita.js";
+import { criarCartaoNoQuadro, repassarCartaoTrello } from "@cc/integrations/src/escrita.js";
 import { revalidatePath } from "next/cache";
+import type { z } from "zod";
 import { redirect } from "next/navigation";
 import { QUADROS_EQUIPE } from "@/lib/equipe";
 import { hojeSP } from "@/lib/formato";
 import { adiamentoValido, descricaoNaoSeAplica } from "@/lib/mesa-acoes";
 import { UUID } from "@/lib/obras";
 import { exigirSessaoCompleta } from "@/lib/sessao";
-import { delegarSchema, mensagemDoBanco, naoSeAplicaSchema, validar, type EstadoFormulario } from "@/lib/validacao";
+import { delegarSchema, demandarObraSchema, mensagemDoBanco, repassarSchema, naoSeAplicaSchema, validar, type EstadoFormulario } from "@/lib/validacao";
 import { atualizarSituacaoDoProblema } from "@/lib/problemas-situacao";
 import { criarLembreteDeAcao } from "../agenda/acoes";
 
@@ -66,13 +67,30 @@ export async function delegarTarefa(id: string, _: EstadoFormulario, fd: FormDat
   const { supabase } = await exigirSessaoCompleta();
   const { dados, erros } = validar(delegarSchema, fd);
   if (!dados) return { erros };
-  const nomeQuadro = QUADROS_EQUIPE[dados.quadro];
-  if (!nomeQuadro) return { erros: { quadro: "Escolha o quadro." } };
+  const resultado = await delegarNoTrello(supabase, id, dados);
+  if (!resultado.ok) return resultado;
+  redirect(`/tarefas/${id}`);
+}
 
+type DadosDelegar = z.output<typeof delegarSchema>;
+
+/** Checa se o Trello aceita gravação agora (credenciais no servidor e autorização no conector). */
+async function trelloGravavel(supabase: Cliente): Promise<{ chave: string; token: string } | { erro: string }> {
   const { TRELLO_API_KEY, TRELLO_TOKEN } = process.env;
   if (!TRELLO_API_KEY || !TRELLO_TOKEN) return { erro: "Gravação no Trello ainda não configurada no servidor." };
   const { data: conector } = await supabase.from("conectores").select("modo, escrita_autorizada_em").eq("ferramenta", "trello").maybeSingle();
   if (conector?.modo !== "leitura_escrita" || !conector.escrita_autorizada_em) return { erro: "Gravação no Trello não autorizada." };
+  return { chave: TRELLO_API_KEY, token: TRELLO_TOKEN };
+}
+
+/** Núcleo do Delegar: cria o cartão no quadro da equipe e liga a tarefa a ele. */
+async function delegarNoTrello(supabase: Cliente, id: string, dados: DadosDelegar): Promise<EstadoFormulario & { url?: string }> {
+  const nomeQuadro = QUADROS_EQUIPE[dados.quadro];
+  if (!nomeQuadro) return { erros: { quadro: "Escolha o quadro." } };
+
+  const cred = await trelloGravavel(supabase);
+  if ("erro" in cred) return { erro: cred.erro };
+  const { chave: TRELLO_API_KEY, token: TRELLO_TOKEN } = cred;
 
   const r = await tarefaAberta(supabase, id);
   if ("erro" in r) return { erro: r.erro };
@@ -119,7 +137,37 @@ export async function delegarTarefa(id: string, _: EstadoFormulario, fd: FormDat
   await acompanharProblema(supabase, r.tarefa.problema_id);
 
   revalidar(id);
-  redirect(`/tarefas/${id}`);
+  revalidatePath("/ordens");
+  return { ok: true, mensagem: `Cartão criado para ${membro.nome}.`, url: novo.url };
+}
+
+/**
+ * "Demandar" (RN-49x): de qualquer tela, o gestor cria a ordem e o cartão no quadro da equipe,
+ * já com o responsável. É o mesmo Delegar, sem precisar de uma tarefa ou decisão antes.
+ */
+export async function demandar(_: EstadoFormulario, fd: FormData): Promise<EstadoFormulario & { url?: string; tarefaId?: string }> {
+  const { supabase } = await exigirSessaoCompleta();
+  const { dados, erros } = validar(delegarSchema, fd);
+  const obra = validar(demandarObraSchema, fd);
+  if (!dados || !obra.dados) return { erros: { ...erros, ...obra.erros } };
+  if (!QUADROS_EQUIPE[dados.quadro]) return { erros: { quadro: "Escolha o quadro." } };
+  const cred = await trelloGravavel(supabase);
+  if ("erro" in cred) return { erro: cred.erro };
+
+  const { data: tarefa, error } = await supabase
+    .from("tarefas")
+    .insert({ titulo: dados.titulo, descricao: dados.descricao, prazo: dados.prazo, obra_id: obra.dados.obra_id })
+    .select("id")
+    .single();
+  if (error || !tarefa) return { erro: error ? mensagemDoBanco(error) : "Não foi possível criar a tarefa." };
+
+  const resultado = await delegarNoTrello(supabase, tarefa.id, dados);
+  if (!resultado.ok) {
+    // Sem cartão, a demanda não existe: não deixa tarefa solta no sistema
+    await supabase.from("tarefas").delete().eq("id", tarefa.id).eq("fonte", "manual");
+    return resultado;
+  }
+  return { ...resultado, tarefaId: tarefa.id };
 }
 
 /** "Adiar": o prazo passa para a data escolhida, sempre depois de hoje. */
@@ -153,4 +201,50 @@ export async function naoSeAplicaTarefa(id: string, _: EstadoFormulario, fd: For
   await acompanharProblema(supabase, r.tarefa.problema_id);
   revalidar(id);
   redirect(`/tarefas/${id}`);
+}
+
+/**
+ * "Delegar / repassar" em tarefa que veio do Trello (RN-49y): o mesmo cartão passa para a pessoa
+ * escolhida (troca os membros), com novo prazo e a instrução como comentário. Vira ordem delegada.
+ */
+export async function repassarTarefaTrello(id: string, _: EstadoFormulario, fd: FormData): Promise<EstadoFormulario & { url?: string }> {
+  if (!UUID.test(id)) return { erro: "Tarefa inválida." };
+  const { dados, erros } = validar(repassarSchema, fd);
+  if (!dados) return { erros };
+  const { supabase } = await exigirSessaoCompleta();
+  const { data: tarefa } = await supabase.from("tarefas").select("id, fonte, id_externo, status, prazo, problema_id").eq("id", id).maybeSingle();
+  if (!tarefa) return { erro: "Tarefa não encontrada." };
+  if (tarefa.fonte !== "trello" || !tarefa.id_externo) return { erro: "Esta tarefa não é um cartão do Trello." };
+  if (tarefa.status === "concluida" || tarefa.status === "cancelada") return { erro: "Esta tarefa já foi encerrada." };
+  const cred = await trelloGravavel(supabase);
+  if ("erro" in cred) return { erro: cred.erro };
+  const { data: membro } = await supabase.from("trello_membros").select("id, id_externo, nome, pessoa_id").eq("id", dados.membro).maybeSingle();
+  if (!membro) return { erros: { membro: "Pessoa não encontrada no Trello." } };
+
+  const { data: operacao } = await supabase
+    .from("operacoes_externas")
+    .insert({ ferramenta: "trello", operacao: "alterar", entidade: "tarefas", registro_id: id, id_externo: tarefa.id_externo })
+    .select("id")
+    .single();
+  let url: string;
+  try {
+    ({ url } = await repassarCartaoTrello(cred, { idCartao: tarefa.id_externo, idMembro: membro.id_externo, prazo: dados.prazo, instrucao: dados.instrucao ?? undefined }));
+  } catch (e) {
+    const detalhe = e instanceof Error ? e.message : "Falha no Trello";
+    if (operacao) await supabase.from("operacoes_externas").update({ status: "erro", erro: detalhe.slice(0, 500), executado_em: new Date().toISOString() }).eq("id", operacao.id);
+    return { erro: "O Trello não aceitou o repasse. Confira se a pessoa é membro do quadro deste cartão." };
+  }
+  if (operacao) await supabase.from("operacoes_externas").update({ status: "sucesso", detalhe: url, executado_em: new Date().toISOString() }).eq("id", operacao.id);
+
+  const { error } = await supabase
+    .from("tarefas")
+    .update({ responsavel_id: membro.pessoa_id, prazo: dados.prazo ?? tarefa.prazo, ordem_tipo: "delegada", ordem_em: new Date().toISOString() })
+    .eq("id", id);
+  if (error) return { erro: `Cartão repassado no Trello, mas a tarefa não foi atualizada: ${mensagemDoBanco(error)}` };
+  await supabase.from("tarefa_membros").delete().eq("tarefa_id", id);
+  await supabase.from("tarefa_membros").insert({ tarefa_id: id, membro_id: membro.id });
+  await acompanharProblema(supabase, tarefa.problema_id);
+  revalidar(id);
+  revalidatePath("/ordens");
+  return { ok: true, mensagem: `Cartão repassado para ${membro.nome}.`, url };
 }

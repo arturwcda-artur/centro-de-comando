@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { concluirCartaoTrello, criarCartaoNoQuadro } from '../src/escrita.js';
+import { concluirCartaoTrello, criarCartaoNoQuadro, repassarCartaoTrello } from '../src/escrita.js';
 
 // Respostas de TESTE no formato das APIs. Nenhuma chamada real é feita.
 function apiFalsa(rotas) {
@@ -78,5 +78,24 @@ describe('cartão a partir de ação 5W2H', () => {
     const c = apiFalsa(base);
     await expect(criarCartaoNoQuadro(cred, { nomeQuadro: 'Obras do Grupo - C.SALLES', idLista: 'l2', titulo: 'T' })).rejects.toThrow('não pertence');
     expect(escritas(c)).toHaveLength(0);
+  });
+});
+
+describe('repassar cartão que já existe (RN-49y)', () => {
+  it('troca o membro, muda o prazo e comenta a instrução, sem mover nem arquivar', async () => {
+    const c = apiFalsa({ 'PUT /1/cards/c1': { shortUrl: 'https://trello.com/c/a' }, 'POST /1/cards/c1/actions/comments': {} });
+    expect(await repassarCartaoTrello(cred, { idCartao: 'c1', idMembro: 'm2', prazo: '2026-12-10', instrucao: 'Trazer o CNO' })).toEqual({ url: 'https://trello.com/c/a' });
+    const [put, comentario] = escritas(c);
+    expect(put.params).toMatchObject({ idMembers: 'm2', due: '2026-12-10T21:00:00.000Z', dueComplete: 'false' });
+    expect(put.params.idList).toBeUndefined();
+    expect(put.params.closed).toBeUndefined();
+    expect(comentario.params.text).toBe('Trazer o CNO');
+  });
+
+  it('sem prazo novo nem instrução, só troca o membro', async () => {
+    const c = apiFalsa({ 'PUT /1/cards/c1': { shortUrl: 'u' } });
+    await repassarCartaoTrello(cred, { idCartao: 'c1', idMembro: 'm2' });
+    expect(escritas(c)).toHaveLength(1);
+    expect(escritas(c)[0].params.due).toBeUndefined();
   });
 });
