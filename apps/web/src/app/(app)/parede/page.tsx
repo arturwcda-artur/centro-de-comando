@@ -72,11 +72,11 @@ export default async function PaginaParede() {
         </ul>
       </div>
 
-      <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6" style={{ scrollSnapType: "x proximity" }}>
+      <div className="-mx-4 scroll-px-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:scroll-px-6 sm:px-6" style={{ scrollSnapType: "x proximity" }}>
         <div className="flex items-start gap-4">
           {colunas.map((c) => (
             <section key={c.nome} className="w-56 shrink-0 space-y-3" style={{ scrollSnapAlign: "start" }} aria-label={c.nome}>
-              <div className="flex items-start justify-between gap-2 rounded-sm bg-[#c8102e] px-3 py-3 text-white shadow-md">
+              <div className="flex min-h-[5.5rem] items-start justify-between gap-2 rounded-sm bg-[#c8102e] px-3 py-3 text-white shadow-md">
                 <div className="min-w-0">
                   <h2 className="text-lg font-extrabold uppercase leading-tight [overflow-wrap:anywhere]">{c.nome}</h2>
                   <p className="text-xs opacity-80">{c.postIts.length} {c.postIts.length === 1 ? "pendência" : "pendências"}</p>
@@ -98,8 +98,8 @@ export default async function PaginaParede() {
                   className={`block rounded-sm px-3 py-2.5 text-sm leading-snug shadow-md transition hover:-translate-y-0.5 hover:shadow-lg motion-reduce:transition-none ${COR[p.cor]} ${i % 2 ? "rotate-[0.6deg]" : "-rotate-[0.6deg]"}`}
                 >
                   <span className="line-clamp-4 font-medium">{p.titulo}</span>
-                  <span className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 text-xs opacity-80">
-                    <span className="truncate">{p.responsaveis.join(", ") || "sem responsável"}</span>
+                  <span className="mt-1.5 flex items-center justify-between gap-x-2 text-xs opacity-80">
+                    <span className="min-w-0 truncate">{p.responsaveis.join(", ") || "sem responsável"}</span>
                     {p.prazo && <span className="whitespace-nowrap font-semibold">{p.cor === "vencido" ? `venceu ${ddmm(p.prazo)}` : ddmm(p.prazo)}</span>}
                   </span>
                   {p.ordem && <span className="mt-1 block text-[11px] font-semibold opacity-70">Ordem sua</span>}
