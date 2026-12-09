@@ -76,14 +76,14 @@ export default async function PaginaParede() {
         <div className="flex items-start gap-4">
           {colunas.map((c) => (
             <section key={c.nome} className="w-56 shrink-0 space-y-3" style={{ scrollSnapAlign: "start" }} aria-label={c.nome}>
-              <div className="flex items-start justify-between gap-2 rounded-sm bg-[#ff6f91] px-3 py-3 text-[#3a0716] shadow-md">
+              <div className="flex items-start justify-between gap-2 rounded-sm bg-[#c8102e] px-3 py-3 text-white shadow-md">
                 <div className="min-w-0">
-                  <h2 className="truncate text-base font-semibold" title={c.nome}>{c.nome}</h2>
+                  <h2 className="text-lg font-extrabold uppercase leading-tight [overflow-wrap:anywhere]">{c.nome}</h2>
                   <p className="text-xs opacity-80">{c.postIts.length} {c.postIts.length === 1 ? "pendência" : "pendências"}</p>
                 </div>
                 <Link
                   href={`/demandar?de=%2Fparede${c.obraId ? `&obra=${c.obraId}` : ""}`}
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-white/40 transition hover:bg-white/70"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-white/20 text-white transition hover:bg-white/35"
                   title={`Demandar em ${c.nome}`}
                   aria-label={`Demandar em ${c.nome}`}
                 >
