@@ -36,7 +36,6 @@ export const MENUS: { nome: Menu; href: string; icone: Modulo["icone"] }[] = [
 
 export const MODULOS: Modulo[] = [
   { slug: "", href: "/", titulo: "Mesa do Gestor", descricao: "Só o que precisa da sua direção", icone: "painel", fase: 3, menu: "Mesa" },
-  { slug: "parede", href: "/parede", titulo: "Parede", descricao: "Pendências em post-its, uma coluna por obra", icone: "tarefas", fase: 3, menu: "Mesa" },
   { slug: "ordens", href: "/ordens", titulo: "Controle de ordens", descricao: "O que você delegou ou assumiu foi feito?", icone: "tarefas", fase: 3, menu: "Mesa" },
   { slug: "meu-dia", href: "/meu-dia", titulo: "Meu dia", descricao: "Prioridades, compromissos e pendências do dia", icone: "dia", fase: 5, menu: "Mesa" },
   { slug: "tarefas", href: "/tarefas", titulo: "Tarefas", descricao: "Atribuições, cobranças e vencimentos", icone: "tarefas", fase: 5, menu: "Mesa" },
