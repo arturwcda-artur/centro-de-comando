@@ -78,6 +78,48 @@ describe('importar_cronograma', () => {
   });
 });
 
+describe('marcos que saíram do cronograma vigente (RN-69)', () => {
+  const marco = (uid, nome, extra = {}) => atividade(uid, { nome, marco: true, custo: 0, ...extra });
+  const nomes = async () => (await db.query(`select nome from public.marcos where obra_id = $1 order by nome`, [OBRA])).rows.map((r) => r.nome);
+  const antigo = [marco(1, 'Escavação'), marco(2, 'Concretagem', { fim_real: '2026-11-06', percentual: 100 }), marco(3, 'Limite contratual'), marco(4, 'Entrega')];
+
+  beforeAll(async () => {
+    await db.query(`delete from public.marcos where obra_id = $1`, [OBRA]);
+    await db.query(`insert into public.marcos (obra_id, nome, data_prevista) values ($1, 'Lançado à mão', '2026-11-06')`, [OBRA]);
+    await importar(carga(VIGENTE, 'm1', { atividades: antigo, dependencias: [] }));
+  });
+
+  it('marco em aberto que não está mais no arquivo sai; concluído, contratual e lançado à mão ficam', async () => {
+    expect(await nomes()).toContain('Escavação');
+    await importar(carga(VIGENTE, 'm2', { atividades: [marco(4, 'Entrega', { fim_previsto: '2027-01-13' }), atividade(5)], dependencias: [] }));
+    expect((await nomes()).sort()).toEqual(['Concretagem', 'Entrega', 'Lançado à mão', 'Limite contratual'].sort());
+    const r = await db.query(`select data_prevista::text d from public.marcos where obra_id = $1 and nome = 'Entrega'`, [OBRA]);
+    expect(r.rows[0].d).toBe('2027-01-13');
+  });
+
+  it('marco que virou atividade comum também sai', async () => {
+    await importar(carga(VIGENTE, 'm3', { atividades: [atividade(4, { nome: 'Entrega' })], dependencias: [] }));
+    expect(await nomes()).not.toContain('Entrega');
+  });
+
+  it('voltar ao arquivo anterior traz os marcos de volta', async () => {
+    expect(await importar(carga(VIGENTE, 'm1', { atividades: antigo, dependencias: [] }))).toBe('igual');
+    expect(await nomes()).toEqual(expect.arrayContaining(['Escavação', 'Entrega']));
+  });
+
+  it('linha de base não retira marco do vigente, nem mexe em outra obra', async () => {
+    const OUTRA = '11111111-0000-4000-8000-000000000002';
+    await db.query(`insert into public.obras (id, codigo, nome) values ($1, 'OUTRA', 'Outra')`, [OUTRA]);
+    await db.query(`insert into public.marcos (obra_id, nome, data_prevista) values ($1, 'Escavação', '2026-11-06')`, [OUTRA]);
+    await importar(carga(BASE, 'mb', { atividades: [atividade(1)], dependencias: [] }));
+    expect(await nomes()).toContain('Escavação');
+    await importar(carga(VIGENTE, 'm4', { atividades: [atividade(1)], dependencias: [] }));
+    expect(await nomes()).not.toContain('Escavação');
+    const r = await db.query(`select count(*)::int n from public.marcos where obra_id = $1`, [OUTRA]);
+    expect(r.rows[0].n).toBe(1);
+  });
+});
+
 describe('papel do agente', () => {
   it('lista os arquivos e registra erro de leitura', async () => {
     const r = await como(db, 'agente_cronograma', null, (tx) => tx.query(`select * from public.listar_cronogramas_agente()`));
