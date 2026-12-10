@@ -87,6 +87,7 @@ Cada regra tem um identificador (RN-xx) para ser citada em código, testes e ADR
 - **RN-67** Compromissos da agenda principal são criados, alterados e excluídos pelo sistema, gravando primeiro no Google. Em evento recorrente, a mudança vale só para a data escolhida. A exclusão pede confirmação e, no sistema, o registro fica como cancelado (ADR 0014).
 - **RN-68** A linha de base só muda por ação do proprietário. Um arquivo de linha de base alterado entra como reprogramação, e a tela avisa (ADR 0015).
 - **RN-65** O MS Project é a fonte oficial do cronograma. O sistema só lê os arquivos `.mpp`.
+- **RN-69** Os marcos acompanham o cronograma vigente (10/12/2026): quando a obra ganha um cronograma novo, o marco em aberto que não existe mais no arquivo sai das telas e dos vencimentos. Ficam os marcos concluídos, os de limite contratual e os que não vieram de cronograma. As versões anteriores do cronograma e a auditoria guardam o que saiu.
 - **RN-66** Listas do Trello com nomes ligados a credenciais (senha, password, credencial, login, token) e cartões, comentários ou itens de checklist com credencial escrita (por exemplo, `senha:`) **nunca são importados**. Os cartões continuam no Trello; apenas não são copiados para o banco, a auditoria ou os backups.
 
 ## 7. Documentos
