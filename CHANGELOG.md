@@ -2,6 +2,108 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Datas em America/Sao_Paulo.
 
+## [0.45.1] — 2026-12-10 — Marcos do cronograma vigente
+### Corrigido
+- O marco em aberto que não existe mais no cronograma vigente sai das telas e dos vencimentos. Antes ele continuava aparecendo como vencido depois da troca de cronograma. Ficam os concluídos, os de limite contratual e os que não vieram de cronograma (RN-69).
+- Migration `0042_marcos_do_vigente.sql`: ao ser aplicada, também retira as sobras das obras com cronograma vigente.
+
+## [0.45.0] — 2026-12-10 — Parede sai
+### Removido
+- Tela **Parede**, que entrou em 09/12/2026: não trouxe benefício ao gestor (RN-49z). Tarefas, ordens e cartões do Trello não mudam.
+
+## [0.44.1] — 2026-12-09
+### Corrigido
+- **Parede**: cabeçalhos com a mesma altura e post-its alinhados entre as colunas. A tela foi retirada na 0.45.0.
+
+## [0.44.0] — 2026-12-09 — Parede
+### Adicionado
+- Tela **Parede** no item Mesa: pendências abertas em post-its, uma coluna por obra e cor pelo prazo (RN-49z). Retirada na 0.45.0.
+### Segurança
+- `unzipper` 0.12.5, que corrige um alerta alto. Continua em uso depois da saída da Parede.
+
+## [0.43.0] — 2026-12-09 — Demandar e repassar
+### Adicionado
+- Botão **Demandar** no cabeçalho de todas as telas: cria o cartão no quadro da equipe com o responsável, com obra opcional, e a demanda entra no Controle de ordens (RN-49x).
+- Tarefa aberta que veio do Trello ganha **Delegar / repassar**: o mesmo cartão passa para a pessoa escolhida, com novo prazo e instrução como comentário (RN-49y).
+### Segurança
+- `cross-spawn` 7.1.2, que corrige um alerta crítico.
+
+## [0.42.0] — 2026-12-07 — Horário disponível na agenda
+### Adicionado
+- **Buscar horário disponível** ao criar ou editar um compromisso: lê o Google Agenda na hora, mostra até 3 horários livres e preenche data, início e término. Usa a mesma busca do lembrete (RN-49i).
+
+## [0.41.1] — 2026-11-27 — Botões de comando nas ações 5W2H
+### Alterado
+- Problemas: cada ação 5W2H aberta e criada no sistema leva a **Fazer eu · Delegar · Adiar · Não se aplica**, no lugar dos botões soltos de criar cartão e lembrete. A situação do problema se atualiza junto (RN-49q).
+
+## [0.41.0] — 2026-11-27 — Menos Trello no sistema
+### Alterado
+- A tela **Tarefas** mostra do quadro da equipe só os seus cartões e as suas ordens. Os demais ficam no Trello e no painel Equipe, com o link **Mostrar também** (RN-49w).
+- Cartão da equipe sem membro passa a ser da equipe e sai do **Meu dia**. O placar da equipe não muda.
+
+## [0.40.0] — 2026-11-27 — Menu de 5 itens
+### Adicionado
+- Página **Configurações**, com Gatilhos, Integrações e Cadastros.
+### Alterado
+- O menu passa a ter 5 itens: **Mesa, Obras, Agenda, Equipe e Configurações**. As demais telas viram subitens do item aberto; nenhuma foi retirada (RN-49v).
+- A ficha da obra ganha abas que abrem planejamento, contrato e medições, tarefas, problemas, documentos e relatório da obra.
+
+## [0.39.0] — 2026-11-27 — Controle de ordens e gatilhos
+### Adicionado
+- Tela **Controle de ordens**: o que você delegou ou assumiu, com quem está, prazo, situação e o botão **Conferido** (RN-49t).
+- Tela **Gatilhos**: liga, desliga e muda o limite de cada alarme. Vale para a ficha de prontidão, a Sala de Situação, a Mesa e o Controle de ordens (RN-49u).
+- Migration `0041_ordens_e_gatilhos.sql`.
+### Alterado
+- Mesa: **Cobrar** traz só ordens delegadas, conforme os gatilhos. Ordem concluída e ainda não conferida aparece em **Aprovar**.
+
+## [0.38.0] — 2026-11-27 — Sala de Situação
+### Adicionado
+- **Sala de Situação** no topo da tela Obras: uma linha por obra, com a pior situação e a data mais recente de Contrato, Prazo, Medição, Documentação e Problemas. Obras com falta sobem para o topo (RN-49s).
+- Ficha de prontidão: contrato sem data de término vira item a conferir.
+
+## [0.37.0] — 2026-11-27 — Ficha de prontidão
+### Adicionado
+- **Prontidão da obra** na tela da obra: confere sozinha contrato, cronograma, medição, documentação e problemas, e mostra o que falta ou está desatualizado (RN-49r).
+- As pendências da obra piloto, PRF-RECANTO, aparecem também nos Alertas da Mesa.
+
+## [0.36.0] — 2026-11-27 — Botões de comando na tarefa
+### Adicionado
+- Toda tarefa aberta criada no sistema ganha os botões **Fazer eu**, **Delegar para a equipe**, **Adiar** e **Não se aplica mais** (RN-49q).
+
+## [0.35.0] — 2026-11-27 — Espelho do quadro tarefas sai
+### Removido
+- Cartão espelho automático no quadro pessoal **tarefas** do Trello, criado na 0.28.0: nada vai para o Trello sem você pedir (RN-49l revogada). Os cartões já criados ficam como estão.
+
+## [0.34.0] — 2026-11-27 — Mesa do Gestor: decidir e delegar
+### Adicionado
+- **Decidido** registra o que foi decidido, quem decidiu, quando e se afeta cronograma ou orçamento, e pode gerar uma ação.
+- **Não se aplica mais**: tira o item da Mesa, com motivo obrigatório.
+### Alterado
+- **Delegar para a equipe** cria a tarefa e o cartão no quadro da equipe, com lista, pessoa, prazo e prioridade. Não usa mais o quadro pessoal.
+### Segurança
+- Next.js 16.4.6, que corrige vulnerabilidades conhecidas.
+
+## [0.33.0] — 2026-11-27 — Placar oficial da equipe
+### Adicionado
+- Tela **Equipe** e PDF: placar por semana e mês do calendário. Um dia depois de o período terminar, o placar é gravado e não muda mais; o período em andamento aparece como parcial (RN-49p).
+- Migration `0040_placar_oficial_equipe.sql`.
+### Corrigido
+- Item de checklist desmarcado e marcado de novo conta na data da primeira marcação.
+- A leitura dos itens de checklist deixa de parar em 1.000 linhas.
+
+## [0.32.1] — 2026-11-27
+### Corrigido
+- Mesa: **Cobrar** não lista mais cartões arquivados ou excluídos no Trello.
+- Dicionário de dados inclui as colunas da Mesa do Gestor.
+
+## [0.32.0] — 2026-11-26 — Mesa do Gestor
+### Adicionado
+- **Mesa do Gestor**, nova tela inicial: só o que precisa da sua direção, em 4 caixas (Decidir, Aprovar, Cobrar e Alertas), com filtro por empresa, obra e área (RN-90 a RN-95).
+- Pastas extras das obras (16 em diante) aparecem pelo nome em **Documentos** (RN-96).
+- Migration `0039_mesa_do_gestor.sql`.
+### Alterado
+- O painel executivo deixa de ser a tela inicial e passa para `/painel`.
+
 ## [0.31.0] — 2026-11-25
 ### Alterado
 - Cartões do Trello da equipe também podem ser concluídos pelo sistema: o cartão vai para a lista de concluídos do quadro (RN-48). Na tela do problema, as ações do Trello ganham o botão **Concluir**.
