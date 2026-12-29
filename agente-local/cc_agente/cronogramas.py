@@ -29,19 +29,37 @@ REVISAO = re.compile(r"rev[-_ ]?(\d+)", re.IGNORECASE)
 
 
 def revisao_mais_nova(caminho: Path) -> Path | None:
-    """Outro .mpp na mesma pasta, com o mesmo nome e número de revisão maior (ex.: REV-06 → REV-07). RN-49o."""
+    """Outro .mpp na mesma pasta, com o mesmo código antes da revisão e número maior (RN-49o).
+
+    O texto depois do número pode mudar (REV-06_Cronograma → REV-08_Cronograma_Executivo). Se houver mais de um
+    arquivo com o maior número, vale o de mesmo nome; sem ele, não adivinha. Sem código antes, exige o mesmo nome.
+    """
     achados = list(REVISAO.finditer(caminho.stem))
     if not achados or not caminho.parent.is_dir():
         return None
     m = achados[-1]
     antes, depois = caminho.stem[: m.start(1)], caminho.stem[m.end(1) :]
-    padrao = re.compile(re.escape(antes) + r"(\d+)" + re.escape(depois) + re.escape(caminho.suffix), re.IGNORECASE)
-    atual, melhor = int(m.group(1)), None
+    tem_codigo = bool(caminho.stem[: m.start()].strip(" _-"))
+    padrao = re.compile(re.escape(antes) + r"(\d+)(?!\d)(.*)" + re.escape(caminho.suffix), re.IGNORECASE)
+    atual = int(m.group(1))
+    maior, candidatos = atual, []
     for f in caminho.parent.iterdir():
         achado = padrao.fullmatch(f.name)
-        if f.is_file() and achado and int(achado.group(1)) > atual and (melhor is None or int(achado.group(1)) > melhor[0]):
-            melhor = (int(achado.group(1)), f)
-    return melhor[1] if melhor else None
+        if not achado or not f.is_file():
+            continue
+        numero, mesmo_nome = int(achado.group(1)), achado.group(2).lower() == depois.lower()
+        if numero <= atual or numero < maior or not (tem_codigo or mesmo_nome):
+            continue
+        if numero > maior:
+            maior, candidatos = numero, []
+        candidatos.append((mesmo_nome, f))
+    iguais = [f for mesmo_nome, f in candidatos if mesmo_nome]
+    if iguais:
+        return iguais[0]
+    if len(candidatos) > 1:
+        log.warning("Mais de um arquivo com a revisão %s de %s: %s. Mantido o cadastrado.", maior, caminho.name, ", ".join(sorted(f.name for _, f in candidatos)))
+        return None
+    return candidatos[0][1] if candidatos else None
 
 
 def sha256_arquivo(caminho: Path | str) -> str:

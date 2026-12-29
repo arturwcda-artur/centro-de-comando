@@ -188,7 +188,7 @@ def test_registrar_execucao_nao_derruba_a_leitura():
 
 
 def test_revisao_mais_nova_na_mesma_pasta(tmp_path):
-    for nome in ["NILLS-CRN-001_REV-06_Cronograma.mpp", "NILLS-CRN-001_REV-07_Cronograma.mpp", "NILLS-CRN-001_REV-08_Outro.mpp", "~$NILLS-CRN-001_REV-09_Cronograma.mpp"]:
+    for nome in ["NILLS-CRN-001_REV-06_Cronograma.mpp", "NILLS-CRN-001_REV-07_Cronograma.mpp", "SENADO-CRN-001_REV-08_Cronograma.mpp", "~$NILLS-CRN-001_REV-09_Cronograma.mpp"]:
         (tmp_path / nome).write_bytes(b"x")
     assert c.revisao_mais_nova(tmp_path / "NILLS-CRN-001_REV-06_Cronograma.mpp").name == "NILLS-CRN-001_REV-07_Cronograma.mpp"
     assert c.revisao_mais_nova(tmp_path / "NILLS-CRN-001_REV-07_Cronograma.mpp") is None
@@ -196,6 +196,33 @@ def test_revisao_mais_nova_na_mesma_pasta(tmp_path):
     (tmp_path / "PLANO_RETOMADA_PRF_REV03.mpp").write_bytes(b"x")
     assert c.revisao_mais_nova(tmp_path / "PLANO_RETOMADA_PRF_REV02.mpp").name == "PLANO_RETOMADA_PRF_REV03.mpp"
     assert c.revisao_mais_nova(tmp_path / "CRONOGRAMA.mpp") is None
+
+
+def criar(pasta, *nomes):
+    for nome in nomes:
+        (pasta / nome).write_bytes(b"x")
+
+
+def test_revisao_mais_nova_com_o_fim_do_nome_diferente(tmp_path):
+    criar(tmp_path, "NILLS-CRN-001_REV-06_Cronograma.mpp", "NILLS-CRN-001_REV-08_Cronograma_Executivo.mpp", "NILLS-CRN-002_REV-09_Cronograma.mpp", "NILLS-CRN-001_REV-10_Cronograma.pdf")
+    assert c.revisao_mais_nova(tmp_path / "NILLS-CRN-001_REV-06_Cronograma.mpp").name == "NILLS-CRN-001_REV-08_Cronograma_Executivo.mpp"
+
+
+def test_revisao_repetida_prefere_o_mesmo_nome(tmp_path):
+    criar(tmp_path, "X_REV-07_Cronograma.mpp", "X_REV-07_Outro.mpp")
+    assert c.revisao_mais_nova(tmp_path / "X_REV-06_Cronograma.mpp").name == "X_REV-07_Cronograma.mpp"
+
+
+def test_revisao_repetida_sem_o_mesmo_nome_nao_adivinha(tmp_path):
+    criar(tmp_path, "X_REV-07_A.mpp", "X_REV-07_B.mpp")
+    assert c.revisao_mais_nova(tmp_path / "X_REV-06_Cronograma.mpp") is None
+
+
+def test_sem_codigo_antes_da_revisao_exige_o_mesmo_nome(tmp_path):
+    criar(tmp_path, "REV-07_Outra obra.mpp")
+    assert c.revisao_mais_nova(tmp_path / "REV-06_Cronograma.mpp") is None
+    criar(tmp_path, "REV-07_Cronograma.mpp")
+    assert c.revisao_mais_nova(tmp_path / "REV-06_Cronograma.mpp").name == "REV-07_Cronograma.mpp"
 
 
 def test_vigente_segue_a_revisao_nova_e_le_ela(tmp_path):
